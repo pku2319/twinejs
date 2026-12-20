@@ -287,6 +287,7 @@
 		"backupsDirectoryName": "Backups",
 		"errors": {
 			"jsonSave": "Something went wrong while saving a settings file.",
+			"storyConflictBackup": "Something went wrong while backing up two versions of a story, so nothing was changed. Twine will ask again the next time this story is saved.",
 			"storyFileChangedExternally": {
 				"message": "The file “{{fileName}}” in your story library was changed outside of Twine.",
 				"detail": "Saving changes will overwrite this file. If you'd like to use this file instead of the version in Twine, Twine will relaunch and your work will be replaced with the file.",
@@ -321,6 +322,23 @@
 		},
 		"scratchDirectoryName": "Scratch",
 		"storiesDirectoryName": "Stories",
+		"storyConflict": {
+			"applyToAll": "Do this for all remaining conflicts",
+			"detail": "Both versions of the story will be saved to your Backups folder first.",
+			"keepTwine": "Keep Twine's Version",
+			"message": {
+				"passage": "The passage “{{name}}” was changed both in Twine and in the file “{{fileName}}”.",
+				"passageDeletedInFile": "The passage “{{name}}” was changed in Twine, but deleted from the file “{{fileName}}”.",
+				"passageDeletedInTwine": "The passage “{{name}}” was deleted in Twine, but changed in the file “{{fileName}}”.",
+				"script": "The story's JavaScript was changed both in Twine and in the file “{{fileName}}”.",
+				"startPassage": "The passage the story starts at was changed both in Twine and in the file “{{fileName}}”.",
+				"storyFormat": "The story format was changed both in Twine and in the file “{{fileName}}”.",
+				"stylesheet": "The story's stylesheet was changed both in Twine and in the file “{{fileName}}”.",
+				"tagColor": "The color of the tag “{{name}}” was changed both in Twine and in the file “{{fileName}}”.",
+				"tags": "The story's tags were changed both in Twine and in the file “{{fileName}}”."
+			},
+			"useFile": "Use File's Version"
+		},
 		"updateCheck": {
 			"download": "Download",
 			"error": "Something went wrong while checking for an updated version of Twine.",

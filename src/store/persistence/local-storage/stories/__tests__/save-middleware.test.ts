@@ -39,6 +39,12 @@ describe('stories local storage save middleware', () => {
 		expect(saveStoryMock).not.toHaveBeenCalled();
 	});
 
+	it('takes no action when a reloadStory action is received', () => {
+		saveMiddleware(state, {type: 'reloadStory', story: state[0]});
+		expect(doUpdateTransactionMock).not.toHaveBeenCalled();
+		expect(warnSpy).not.toHaveBeenCalled();
+	});
+
 	describe('when a createPassage action is received', () => {
 		it('saves the story using a transaction', () => {
 			const transaction = {passageIds: '', storyIds: ''};

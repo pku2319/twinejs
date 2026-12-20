@@ -5,6 +5,7 @@ import {DocumentTitle} from '../../components/document-title/document-title';
 import {DialogsContextProvider} from '../../dialogs';
 import { usePrefsContext } from '../../store/prefs';
 import {storyWithId} from '../../store/stories';
+import {onStoryReloaded} from '../../store/story-reloaded';
 import {
 	UndoableStoriesContextProvider,
 	useUndoableStoriesContext
@@ -22,7 +23,7 @@ import './story-edit-route.css';
 export const InnerStoryEditRoute: React.FC = () => {
 	const {storyId} = useParams<{storyId: string}>();
 	const {prefs} = usePrefsContext();
-	const {stories} = useUndoableStoriesContext();
+	const {clear: clearUndo, stories} = useUndoableStoriesContext();
 	const story = storyWithId(stories, storyId);
 	const [fuzzyFinderOpen, setFuzzyFinderOpen] = React.useState(false);
 	const mainContent = React.useRef<HTMLDivElement>(null);
@@ -35,6 +36,19 @@ export const InnerStoryEditRoute: React.FC = () => {
 		handleSelectRect
 	} = usePassageChangeHandlers(story);
 	const visibleZoom = useZoomTransition(story.zoom, mainContent.current);
+
+	// Undoing a change made before the story was reloaded could also undo changes
+	// that were made in its file.
+
+	React.useEffect(
+		() =>
+			onStoryReloaded(reloadedId => {
+				if (reloadedId === storyId) {
+					clearUndo();
+				}
+			}),
+		[clearUndo, storyId]
+	);
 
 	useZoomShortcuts(story);
 	useInitialPassageCreation(story, getCenter);

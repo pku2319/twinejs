@@ -24,6 +24,7 @@ let lastState: StoriesState;
 export function saveMiddleware(state: StoriesState, action: StoriesAction) {
 	switch (action.type) {
 		case 'init':
+		case 'reloadStory':
 		case 'repair':
 			// We take no action here on a repair action. This is to prevent messing up a
 			// story's last modified date. If the user then edits the story, we'll save

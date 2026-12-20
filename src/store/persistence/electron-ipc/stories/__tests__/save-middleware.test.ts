@@ -4,6 +4,7 @@ import {StoriesAction, StoriesState} from '../../../../stories';
 import {fakeLoadedStoryFormat, fakeStory} from '../../../../../test-util';
 import {TwineElectronWindow} from '../../../../../electron/shared';
 import {saveStory} from '../save-story';
+import {nextStoryGeneration} from '../story-baselines';
 
 jest.mock('../save-story');
 
@@ -46,6 +47,7 @@ describe('stories Electron IPC save middleware', () => {
 
 	it.each([
 		['init', () => ({type: 'init', state: []})],
+		['reloadStory', () => ({type: 'reloadStory', story: storiesState[0]})],
 		[
 			'repair',
 			() => ({
@@ -246,6 +248,33 @@ describe('stories Electron IPC save middleware', () => {
 				[storiesState[0], formatsState]
 			]);
 		});
+	});
+
+	it("doesn't save a renamed story if its file was merged in the meantime", () => {
+		saveMiddleware(
+			storiesState,
+			{
+				type: 'updateStory',
+				props: {name: 'new-name'},
+				storyId: storiesState[0].id
+			},
+			formatsState
+		);
+		nextStoryGeneration(storiesState[0].id);
+		onceStoryRenamed.mock.calls[0][0]();
+		expect(saveStoryMock).not.toHaveBeenCalled();
+	});
+
+	it('uses the story from a reloadStory action when later deleting it', () => {
+		const reloaded = {...storiesState[0], script: 'reloaded'};
+
+		saveMiddleware(
+			[reloaded],
+			{type: 'reloadStory', story: reloaded},
+			formatsState
+		);
+		saveMiddleware([], {type: 'deleteStory', storyId: reloaded.id}, formatsState);
+		expect(deleteStory.mock.calls).toEqual([[reloaded]]);
 	});
 
 	it('does nothing if an unexpected action is received', () => {

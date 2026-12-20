@@ -168,6 +168,17 @@ describe('Undoable stories reducer', () => {
 		});
 	});
 
+	it('removes all changes when it receives a clear action', () =>
+		expect(
+			reducer(
+				{
+					changes: [fakeUndoableStoryChange(), fakeUndoableStoryChange()],
+					currentChange: 1
+				},
+				{type: 'clear'}
+			)
+		).toEqual({changes: [], currentChange: -1}));
+
 	describe('when it receives an updateCurrent action', () => {
 		it('changes currentChange in state', () => {
 			expect(

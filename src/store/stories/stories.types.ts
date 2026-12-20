@@ -130,6 +130,15 @@ export interface RepairStoriesAction {
 	defaultFormat: StoryFormat;
 }
 
+/**
+ * Replaces a story with one that was read from its file, or adds it if there
+ * isn't one with its ID. This isn't saved.
+ */
+export interface ReloadStoryAction {
+	type: 'reloadStory';
+	story: Story;
+}
+
 export interface CreateStoryAction {
 	type: 'createStory';
 	props: Partial<Story>;
@@ -185,6 +194,7 @@ export interface DeletePassagesAction {
 
 export type StoriesAction =
 	| InitStoriesAction
+	| ReloadStoryAction
 	| RepairStoriesAction
 	| CreateStoryAction
 	| UpdateStoryAction

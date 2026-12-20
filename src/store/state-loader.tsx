@@ -3,6 +3,7 @@ import {LoadingCurtain} from '../components/loading-curtain';
 import {usePersistence} from './persistence/use-persistence';
 import {usePrefsContext} from './prefs';
 import {useStoriesContext} from './stories';
+import {StoryFileSync} from './story-file-sync';
 import {useStoryFormatsContext} from './story-formats';
 import {useStoriesRepair} from './use-stories-repair';
 
@@ -87,7 +88,10 @@ export const StateLoader: React.FC = ({children}) => {
 	]);
 
 	return inited && formatsRepaired && prefsRepaired && storiesRepaired ? (
-		<>{children}</>
+		<>
+			<StoryFileSync />
+			{children}
+		</>
 	) : (
 		<LoadingCurtain />
 	);

@@ -31,7 +31,12 @@ describe('<StoryTagsDialog>', () => {
 				value={{prefs, dispatch: jest.fn(), ...prefsContext}}
 			>
 				<UndoableStoriesContext.Provider
-					value={{dispatch: jest.fn(), stories: [story], ...storiesContext}}
+					value={{
+					clear: jest.fn(),
+					dispatch: jest.fn(),
+					stories: [story],
+					...storiesContext
+				}}
 				>
 					<StoryTagsDialog
 						collapsed={false}

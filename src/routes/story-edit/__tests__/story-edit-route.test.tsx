@@ -1,16 +1,19 @@
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {createMemoryHistory} from 'history';
 import {axe} from 'jest-axe';
 import * as React from 'react';
 import {Helmet} from 'react-helmet';
 import {Route, Router} from 'react-router-dom';
 import {Story, useStoriesContext} from '../../../store/stories';
+import {storyWasReloaded} from '../../../store/story-reloaded';
+import {useUndoableStoriesContext} from '../../../store/undoable-stories';
 import {
 	fakeLoadedStoryFormat,
 	FakeStateProvider,
 	FakeStateProviderProps,
 	fakeStory,
-	StoryInspector
+	StoryInspector,
+	UndoControls
 } from '../../../test-util';
 import {InnerStoryEditRoute} from '../story-edit-route';
 import {useZoomShortcuts} from '../use-zoom-shortcuts';
@@ -41,7 +44,8 @@ describe('<StoryEditRoute>', () => {
 
 	async function renderComponent(
 		story: Story,
-		contexts?: FakeStateProviderProps
+		contexts?: FakeStateProviderProps,
+		children?: React.ReactNode
 	) {
 		const format = fakeLoadedStoryFormat();
 
@@ -57,6 +61,7 @@ describe('<StoryEditRoute>', () => {
 				storyFormats={[format]}
 			>
 				<TestStoryEditRoute />
+				{children}
 			</FakeStateProvider>
 		);
 
@@ -91,6 +96,29 @@ describe('<StoryEditRoute>', () => {
 	it('sets up zoom keyboard shortcuts', async () => {
 		await renderComponent(fakeStory());
 		expect(useZoomShortcutsMock).toHaveBeenCalled();
+	});
+
+	it('clears undo when this story is reloaded, but not others', async () => {
+		const Undo: React.FC = () => {
+			const {undo} = useUndoableStoriesContext();
+
+			return <div data-testid="can-undo">{undo ? 'yes' : 'no'}</div>;
+		};
+		const story = fakeStory();
+
+		await renderComponent(
+			story,
+			undefined,
+			<>
+				<Undo />
+				<UndoControls />
+			</>
+		);
+		fireEvent.click(screen.getByText('undo-controls-create-undo'));
+		act(() => storyWasReloaded('another-story'));
+		expect(screen.getByTestId('can-undo')).toHaveTextContent('yes');
+		act(() => storyWasReloaded(story.id));
+		expect(screen.getByTestId('can-undo')).toHaveTextContent('no');
 	});
 
 	it('is accessible', async () => {

@@ -1,9 +1,10 @@
 import {app, dialog, shell} from 'electron';
-import {copy, mkdirp, readdir, remove, stat} from 'fs-extra';
+import {copy, mkdirp, readdir, remove, stat, writeFile} from 'fs-extra';
 import {getAppPref, setAppPref} from '../app-prefs';
 import {showRelaunchDialog} from '../relaunch-dialog';
 import {
 	backupStoryDirectory,
+	backupStoryVersions,
 	createStoryDirectory,
 	revealStoryDirectory,
 	getStoryDirectoryPath,
@@ -111,6 +112,30 @@ describe('backupStoryDirectory()', () => {
 			await backupStoryDirectory(2);
 			expect(removeMock).not.toHaveBeenCalled();
 		});
+	});
+});
+
+describe('backupStoryVersions()', () => {
+	it('saves each version as a file directly in the backup directory', async () => {
+		const mkdirpMock = mkdirp as jest.Mock;
+		const writeFileMock = writeFile as jest.Mock;
+
+		jest.spyOn(console, 'log').mockReturnValue();
+		getAppPrefMock.mockReturnValue('mock-backups');
+		await backupStoryVersions('test.html', {one: 'html 1', two: 'html 2'});
+		expect(mkdirpMock.mock.calls).toEqual([['mock-backups']]);
+		expect(writeFileMock.mock.calls).toEqual([
+			[
+				expect.stringMatching(/^mock-backups\/test [\d- ]+ \(one\)\.html$/),
+				'html 1',
+				'utf8'
+			],
+			[
+				expect.stringMatching(/^mock-backups\/test [\d- ]+ \(two\)\.html$/),
+				'html 2',
+				'utf8'
+			]
+		]);
 	});
 });
 

@@ -5,6 +5,7 @@ import {deletePassage} from './delete-passage';
 import {deletePassages} from './delete-passages';
 import {deleteStory} from './delete-story';
 import {initState} from './init';
+import {reloadStory} from './reload-story';
 import {repairState} from './repair';
 import {updatePassage} from './update-passage';
 import {updatePassages} from './update-passages';
@@ -36,6 +37,9 @@ export const reducer: React.Reducer<StoriesState, StoriesAction> = (
 
 		case 'init':
 			return initState(state, action.state);
+
+		case 'reloadStory':
+			return reloadStory(state, action.story);
 
 		case 'repair':
 			return repairState(state, action.allFormats, action.defaultFormat);

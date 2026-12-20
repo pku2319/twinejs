@@ -1,6 +1,6 @@
 import {app, dialog, shell} from 'electron';
-import {copy, mkdirp, readdir, remove, stat} from 'fs-extra';
-import {join} from 'path';
+import {copy, mkdirp, readdir, remove, stat, writeFile} from 'fs-extra';
+import {join, parse} from 'path';
 import {i18n} from './locales';
 import {getAppPref, setAppPref} from './app-prefs';
 import {showRelaunchDialog} from './relaunch-dialog';
@@ -123,28 +123,64 @@ export async function revealStoryDirectory() {
 }
 
 /**
+ * Returns the full path of the directory that backups are saved to.
+ */
+export function getBackupDirectoryPath() {
+	const prefPath = getAppPref('backupFolderPath');
+
+	return typeof prefPath === 'string'
+		? prefPath
+		: join(
+				app.getPath('documents'),
+				i18n.t('common.appName'),
+				i18n.t('electron.backupsDirectoryName')
+		  );
+}
+
+/**
+ * Returns the current time in a format that can be used in a filename.
+ */
+function backupTimestamp() {
+	const now = new Date();
+
+	return `${now.getFullYear()}-${
+		now.getMonth() + 1
+	}-${now.getDate()} ${now.getHours()}-${now.getMinutes()}-${now.getSeconds()}-${now.getMilliseconds()}`;
+}
+
+/**
+ * Saves versions of a single story file to the backup directory. These are saved
+ * directly in it, not in a subdirectory, because backupStoryDirectory() deletes
+ * old subdirectories. Keys of `versions` describe each one, and are used in its
+ * filename.
+ */
+export async function backupStoryVersions(
+	fileName: string,
+	versions: Record<string, string>
+) {
+	const backupPath = getBackupDirectoryPath();
+	const timestamp = backupTimestamp();
+	const {name} = parse(fileName);
+
+	await mkdirp(backupPath);
+
+	for (const label of Object.keys(versions)) {
+		const path = join(backupPath, `${name} ${timestamp} (${label}).html`);
+
+		await writeFile(path, versions[label], 'utf8');
+		console.log(`Backed up ${fileName} to ${path}`);
+	}
+}
+
+/**
  * Creates a backup of the entire story directory.
  */
 export async function backupStoryDirectory(maxBackups = 10) {
-	const prefPath = getAppPref('backupFolderPath');
-	const backupPath =
-		typeof prefPath === 'string'
-			? prefPath
-			: join(
-					app.getPath('documents'),
-					i18n.t('common.appName'),
-					i18n.t('electron.backupsDirectoryName')
-			  );
+	const backupPath = getBackupDirectoryPath();
 
 	console.log(`Backing up story library to ${backupPath}`);
-	
-	const now = new Date();
-	const backupDirectoryName = join(
-		backupPath,
-		`${now.getFullYear()}-${
-			now.getMonth() + 1
-		}-${now.getDate()} ${now.getHours()}-${now.getMinutes()}-${now.getSeconds()}-${now.getMilliseconds()}`
-	);
+
+	const backupDirectoryName = join(backupPath, backupTimestamp());
 
 	await copy(getStoryDirectoryPath(), backupDirectoryName);
 	console.log(`Backed up story library to ${backupDirectoryName}`);

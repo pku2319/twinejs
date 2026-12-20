@@ -12,6 +12,7 @@ export type UndoableStoriesAction =
 			description: string;
 			storiesState: StoriesState;
 	  }
+	| {type: 'clear'}
 	| {type: 'updateCurrent'; change: number};
 
 export interface StoryChange {
@@ -43,6 +44,10 @@ export type UndoableStoriesState = {
 export type StoriesUndoDispatch = React.Dispatch<UndoableStoriesAction>;
 
 export interface UndoableStoriesContextProps {
+	/**
+	 * Forgets all changes, so that none of them can be undone or redone.
+	 */
+	clear: () => void;
 	dispatch: (actionOrThunk: StoriesActionOrThunk, annotation?: string) => void;
 	redo?: () => void;
 	redoLabel?: string;

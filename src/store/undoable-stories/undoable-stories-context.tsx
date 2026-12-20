@@ -16,6 +16,7 @@ import {useStoriesContext} from '../stories';
 
 export const UndoableStoriesContext = React.createContext<UndoableStoriesContextProps>(
 	{
+		clear: () => {},
 		dispatch: () => {},
 		stories: []
 	}
@@ -47,6 +48,7 @@ export const UndoableStoriesContextProvider: React.FC = props => {
 		},
 		[stories, storiesDispatch]
 	);
+	const clear = React.useCallback(() => dispatch({type: 'clear'}), []);
 	const {t} = useTranslation();
 
 	let redo: (() => void) | undefined = undefined;
@@ -79,6 +81,7 @@ export const UndoableStoriesContextProvider: React.FC = props => {
 	return (
 		<UndoableStoriesContext.Provider
 			value={{
+				clear,
 				dispatch: dispatchAndRecordStoryAction,
 				redo,
 				redoLabel,

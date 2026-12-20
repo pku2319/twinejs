@@ -1,6 +1,7 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {axe} from 'jest-axe';
 import * as React from 'react';
+import {flushPendingText} from '../../../store/pending-text';
 import {useStoriesContext} from '../../../store/stories';
 import {useFormatCodeMirrorMode} from '../../../store/use-format-codemirror-mode';
 import {
@@ -61,6 +62,25 @@ describe('<PassageText>', () => {
 		expect(
 			screen.getByLabelText('dialogs.passageEdit.passageTextEditorLabel')
 		).toHaveValue('mock-text');
+	});
+
+	it('commits a pending change immediately when asked to, and only once', () => {
+		const onChange = jest.fn();
+		const {unmount} = renderComponent({onChange});
+
+		fireEvent.change(
+			screen.getByLabelText('dialogs.passageEdit.passageTextEditorLabel'),
+			{target: {value: 'mock-typed-text'}}
+		);
+		expect(onChange).not.toHaveBeenCalled();
+		flushPendingText();
+		expect(onChange.mock.calls).toEqual([['mock-typed-text']]);
+		flushPendingText();
+		jest.runAllTimers();
+		expect(onChange).toHaveBeenCalledTimes(1);
+		unmount();
+		flushPendingText();
+		expect(onChange).toHaveBeenCalledTimes(1);
 	});
 
 	it('updates the passage text if it has been changed elsewhere', () => {

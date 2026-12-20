@@ -1,6 +1,7 @@
 import {TwineElectronWindow} from '../../../../electron/shared';
 import {Story} from '../../../stories/stories.types';
 import {importStories} from '../../../../util/import';
+import {setStoryBaseline} from './story-baselines';
 
 export async function load(): Promise<Story[]> {
 	const {twineElectron} = window as TwineElectronWindow;
@@ -16,6 +17,15 @@ export async function load(): Promise<Story[]> {
 			const story = importStories(file.htmlSource, file.mtime);
 
 			if (story[0]) {
+				// Remember what's in the file, so that we can merge changes made to it
+				// outside of Twine.
+
+				setStoryBaseline(story[0].id, {
+					fileName: file.fileName,
+					hash: file.hash,
+					html: file.htmlSource,
+					passageIds: story[0].passages.map(({id}) => id)
+				});
 				return [...result, story[0]];
 			}
 

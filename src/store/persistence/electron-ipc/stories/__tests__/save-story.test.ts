@@ -13,6 +13,7 @@ import {
 } from '../../../../../util/publish';
 import * as fetchStoryFormatProperties from '../../../../../util/story-format/fetch-properties';
 import {saveStory} from '../save-story';
+import {nextStoryGeneration} from '../story-baselines';
 
 describe('saveStory()', () => {
 	let formatsState: StoryFormatsState;
@@ -41,7 +42,8 @@ describe('saveStory()', () => {
 					(formatsState[0] as any).properties.source,
 					getAppInfo(),
 					{startOptional: true}
-				)
+				),
+				0
 			]
 		]);
 	});
@@ -60,7 +62,8 @@ describe('saveStory()', () => {
 				story,
 				publishStoryWithFormat(story, properties.source, getAppInfo(), {
 					startOptional: true
-				})
+				}),
+				0
 			]
 		]);
 	});
@@ -78,8 +81,29 @@ describe('saveStory()', () => {
 				story,
 				publishStory(story, getAppInfo(), {
 					startOptional: true
-				})
+				}),
+				0
 			]
+		]);
+	});
+
+	it("sends the story's generation as of when it was called, not when the format loads", async () => {
+		const generation = nextStoryGeneration(story.id);
+		let resolveFetch: (value: any) => void = () => {};
+
+		jest
+			.spyOn(fetchStoryFormatProperties, 'fetchStoryFormatProperties')
+			.mockReturnValue(new Promise(resolve => (resolveFetch = resolve)));
+
+		const saved = saveStory(story, [
+			{...formatsState[0], loadState: 'unloaded', properties: undefined} as any
+		]);
+
+		nextStoryGeneration(story.id);
+		resolveFetch(fakeStoryFormatProperties());
+		await saved;
+		expect(saveStoryHtml.mock.calls).toEqual([
+			[story, expect.any(String), generation]
 		]);
 	});
 });

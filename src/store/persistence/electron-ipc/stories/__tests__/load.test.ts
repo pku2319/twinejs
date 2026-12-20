@@ -1,5 +1,6 @@
 import {TwineElectronWindow} from '../../../../../electron/shared';
 import {load} from '../load';
+import {storyBaseline} from '../story-baselines';
 import {Story} from '../../../../stories/stories.types';
 import {fakeAppInfo, fakeStory} from '../../../../../test-util';
 import {publishStory} from '../../../../../util/publish';
@@ -62,6 +63,21 @@ describe('stories Electron IPC load', () => {
 	it("preserves stories' modification time", async () => {
 		(await load()).forEach((result, index) =>
 			expect(result.lastUpdate).toBe(storydata[index].mtime)
+		);
+	});
+
+	it('records what each file contained', async () => {
+		storydata.forEach((data, index) =>
+			Object.assign(data, {fileName: `file-${index}`, hash: `hash-${index}`})
+		);
+
+		(await load()).forEach((result, index) =>
+			expect(storyBaseline(result.id)).toEqual({
+				fileName: `file-${index}`,
+				hash: `hash-${index}`,
+				html: storydata[index].htmlSource,
+				passageIds: result.passages.map(({id}) => id)
+			})
 		);
 	});
 

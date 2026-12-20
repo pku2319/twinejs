@@ -11,6 +11,7 @@ import {
 	isPersistableStoryChange
 } from '../../persistable-changes';
 import {saveStory} from './save-story';
+import {storyGeneration} from './story-baselines';
 
 // When a story is deleted, we need to be able to look up information about it
 // from the last state.
@@ -37,6 +38,13 @@ export function saveMiddleware(
 
 	switch (action.type) {
 		case 'init':
+			break;
+
+		case 'reloadStory':
+			// The story came from a file, so it doesn't need to be saved. If it was
+			// merged with other changes that do, <StoryFileSync> saves it.
+			break;
+
 		case 'repair':
 			// We take no action here on a repair action. This is to prevent messing up a
 			// story's last modified date. If the user then edits the story, we'll save
@@ -72,7 +80,16 @@ export function saveMiddleware(
 					// It's crucial that we only respond to this event once. Otherwise,
 					// multiple renames in one session will cause mayhem.
 
-					twineElectron.onceStoryRenamed(() => saveStory(newStory, formats));
+					const generation = storyGeneration(newStory.id);
+
+					twineElectron.onceStoryRenamed(() => {
+						// If the story's file was merged into it in the meantime, this copy
+						// is out of date. <StoryFileSync> will have saved a newer one.
+
+						if (storyGeneration(newStory.id) === generation) {
+							saveStory(newStory, formats);
+						}
+					});
 					twineElectron.renameStory(oldStory, newStory);
 				} else {
 					// An ordinary update.

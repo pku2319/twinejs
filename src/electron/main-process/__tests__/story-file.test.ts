@@ -1,21 +1,28 @@
 import {app, dialog, shell} from 'electron';
 import {move, readdir, readFile, rename, stat, writeFile} from 'fs-extra';
+import {waitForStoryFile} from '../read-story-file';
+import {backupStoryVersions} from '../story-directory';
 import {
 	deleteStory,
 	loadStories,
 	renameStory,
-	saveStoryHtml
+	saveStoryHtml,
+	storyFileIsUnreadable
 } from '../story-file';
 import {
 	fileWasTouched,
+	hashContents,
 	stopTrackingFile,
+	trackedFileWasRenamed,
 	wasFileChangedExternally
 } from '../track-file-changes';
 import {fakeStory} from '../../../test-util';
 import {Story} from '../../../store/stories';
 import {storyFileName} from '../../shared/story-filename';
 
+jest.mock('../read-story-file');
 jest.mock('../story-directory', () => ({
+	backupStoryVersions: jest.fn(),
 	getStoryDirectoryPath: () => 'mock-story-directory'
 }));
 jest.mock('../track-file-changes');
@@ -78,11 +85,13 @@ describe('deleteStory', () => {
 
 describe('loadStories', () => {
 	const fileWasTouchedMock = fileWasTouched as jest.Mock;
+	const hashContentsMock = hashContents as jest.Mock;
 	const readdirMock = readdir as jest.Mock;
 	const readFileMock = readFile as jest.Mock;
 	const statMock = stat as jest.Mock;
 
 	beforeEach(() => {
+		hashContentsMock.mockImplementation(contents => `hash of ${contents}`);
 		readdirMock.mockResolvedValue(['test-story-1.html', 'test-story-2.html']);
 		readFileMock.mockImplementation((name: string) => {
 			switch (name) {
@@ -121,10 +130,14 @@ describe('loadStories', () => {
 
 		expect(result).toEqual([
 			{
+				fileName: 'test-story-1.html',
+				hash: 'hash of mock story 1 contents',
 				htmlSource: 'mock story 1 contents',
 				mtime: expect.any(Date)
 			},
 			{
+				fileName: 'test-story-2.html',
+				hash: 'hash of mock story 2 contents',
 				htmlSource: 'mock story 2 contents',
 				mtime: expect.any(Date)
 			}
@@ -142,10 +155,14 @@ describe('loadStories', () => {
 
 		expect(await loadStories()).toEqual([
 			{
+				fileName: 'test-story-1.html',
+				hash: 'hash of mock story 1 contents',
 				htmlSource: 'mock story 1 contents',
 				mtime: expect.any(Date)
 			},
 			{
+				fileName: 'test-story-2.html',
+				hash: 'hash of mock story 2 contents',
 				htmlSource: 'mock story 2 contents',
 				mtime: expect.any(Date)
 			}
@@ -174,6 +191,8 @@ describe('loadStories', () => {
 
 		expect(await loadStories()).toEqual([
 			{
+				fileName: 'test-story-1.html',
+				hash: 'hash of mock story 1 contents',
 				htmlSource: 'mock story 1 contents',
 				mtime: expect.any(Date)
 			}
@@ -183,8 +202,8 @@ describe('loadStories', () => {
 	it('begins tracking all story files', async () => {
 		await loadStories();
 		expect(fileWasTouchedMock.mock.calls).toEqual([
-			['mock-story-directory/test-story-1.html'],
-			['mock-story-directory/test-story-2.html']
+			['mock-story-directory/test-story-1.html', 'mock story 1 contents'],
+			['mock-story-directory/test-story-2.html', 'mock story 2 contents']
 		]);
 	});
 
@@ -196,8 +215,8 @@ describe('loadStories', () => {
 		]);
 		await loadStories();
 		expect(fileWasTouchedMock.mock.calls).toEqual([
-			['mock-story-directory/test-story-1.html'],
-			['mock-story-directory/test-story-2.html']
+			['mock-story-directory/test-story-1.html', 'mock story 1 contents'],
+			['mock-story-directory/test-story-2.html', 'mock story 2 contents']
 		]);
 	});
 
@@ -262,8 +281,7 @@ describe('renameStory', () => {
 	let newFileName: string;
 	let oldStory: Story;
 	let newStory: Story;
-	const fileWasTouchedMock = fileWasTouched as jest.Mock;
-	const stopTrackingFileMock = stopTrackingFile as jest.Mock;
+	const trackedFileWasRenamedMock = trackedFileWasRenamed as jest.Mock;
 	const renameMock = rename as jest.Mock;
 
 	beforeEach(() => {
@@ -285,17 +303,13 @@ describe('renameStory', () => {
 		]);
 	});
 
-	it('stops tracking the old filename', async () => {
+	it('tracks the new filename instead of the old one', async () => {
 		await renameStory(oldStory, newStory);
-		expect(stopTrackingFileMock.mock.calls).toEqual([
-			[`mock-story-directory/${oldFileName}`]
-		]);
-	});
-
-	it('tracks the new filename', async () => {
-		await renameStory(oldStory, newStory);
-		expect(fileWasTouchedMock.mock.calls).toEqual([
-			[`mock-story-directory/${newFileName}`]
+		expect(trackedFileWasRenamedMock.mock.calls).toEqual([
+			[
+				`mock-story-directory/${oldFileName}`,
+				`mock-story-directory/${newFileName}`
+			]
 		]);
 	});
 
@@ -308,23 +322,16 @@ describe('renameStory', () => {
 
 	it('does not resolve until all async file operations have finished', async () => {
 		let resolveRename = () => {};
-		let resolveFileWasTouched = () => {};
 		const done = jest.fn();
 
 		renameMock.mockReturnValue(
 			new Promise<void>(resolve => (resolveRename = resolve))
-		);
-		fileWasTouchedMock.mockReturnValue(
-			new Promise<void>(resolve => (resolveFileWasTouched = resolve))
 		);
 
 		renameStory(oldStory, newStory).then(done);
 		await resolveAllPromises();
 		expect(done).not.toHaveBeenCalled();
 		resolveRename();
-		await resolveAllPromises();
-		expect(done).not.toHaveBeenCalled();
-		resolveFileWasTouched();
 		await resolveAllPromises();
 		expect(done).toHaveBeenCalledTimes(1);
 	});
@@ -363,7 +370,7 @@ describe('saveStoryHtml()', () => {
 	it('tracks that the destination file has changed', async () => {
 		await saveStoryHtml(story, 'story html');
 		expect(fileWasTouchedMock.mock.calls).toEqual([
-			[`mock-story-directory/${storyFileName(story)}`]
+			[`mock-story-directory/${storyFileName(story)}`, 'story html']
 		]);
 	});
 
@@ -417,31 +424,98 @@ describe('saveStoryHtml()', () => {
 		await expect(saveStoryHtml(story, 'story html')).rejects.toBe(mockError);
 	});
 
+	it('resolves to what was saved', async () => {
+		(hashContents as jest.Mock).mockReturnValue('mock-hash');
+		expect(await saveStoryHtml(story, 'story html')).toEqual({
+			status: 'saved',
+			fileName: storyFileName(story),
+			hash: 'mock-hash'
+		});
+	});
+
 	describe('if the destination file has been changed externally', () => {
+		const backupStoryVersionsMock = backupStoryVersions as jest.Mock;
+		const waitForStoryFileMock = waitForStoryFile as jest.Mock;
+		const change = {
+			fileName: 'mock-file-name',
+			hash: 'mock-changed-hash',
+			html: 'mock-changed-html',
+			mtime: new Date()
+		};
+
 		beforeEach(() => {
+			jest.spyOn(console, 'warn').mockReturnValue();
 			wasFileChangedExternallyMock.mockResolvedValue(true);
+			waitForStoryFileMock.mockResolvedValue({status: 'complete', change});
 			showMessageBoxMock.mockResolvedValue({response: 0});
 		});
 
-		it('asks the user what to do', async () => {
-			await saveStoryHtml(story, 'story html');
-			expect(showMessageBoxMock).toHaveBeenCalled();
+		it("resolves to the change without saving if it's readable", async () => {
+			expect(await saveStoryHtml(story, 'story html')).toEqual({
+				status: 'changed',
+				change
+			});
+			expect(moveMock).not.toHaveBeenCalled();
+			expect(fileWasTouchedMock).not.toHaveBeenCalled();
+			expect(showMessageBoxMock).not.toHaveBeenCalled();
 		});
 
-		it('relaunches if the user chooses that option', async () => {
-			showMessageBoxMock.mockResolvedValue({response: 1});
-			await saveStoryHtml(story, 'story html');
-			expect(relaunchMock).toHaveBeenCalled();
-			expect(quitMock).toHaveBeenCalled();
-			expect(writeFileMock).not.toHaveBeenCalled();
+		it('saves if the file was deleted while checking it', async () => {
+			waitForStoryFileMock.mockResolvedValue({status: 'missing'});
+			expect(await saveStoryHtml(story, 'story html')).toEqual(
+				expect.objectContaining({status: 'saved'})
+			);
+			expect(showMessageBoxMock).not.toHaveBeenCalled();
+			expect(moveMock).toHaveBeenCalledTimes(1);
 		});
 
-		it('overwrites the destination if the user chooses that option', async () => {
-			showMessageBoxMock.mockResolvedValue({response: 0});
-			await saveStoryHtml(story, 'story html');
-			expect(relaunchMock).not.toHaveBeenCalled();
-			expect(quitMock).not.toHaveBeenCalled();
-			expect(writeFileMock).toHaveBeenCalled();
+		it('saves to backups and leaves the file alone if the app is quitting', async () => {
+			expect(
+				await saveStoryHtml(story, 'story html', {quitting: true})
+			).toEqual({status: 'backedUp'});
+			expect(moveMock).not.toHaveBeenCalled();
+			expect(showMessageBoxMock).not.toHaveBeenCalled();
+			expect(backupStoryVersionsMock.mock.calls).toEqual([
+				[storyFileName(story), {"Twine's version": 'story html'}]
+			]);
+		});
+
+		describe.each([
+			[
+				'is only partly written',
+				() => waitForStoryFileMock.mockResolvedValue({status: 'incomplete'})
+			],
+			[
+				'was reported as unreadable',
+				() => storyFileIsUnreadable(storyFileName(story), change.hash)
+			]
+		])('and the change %s', (_, setUp) => {
+			beforeEach(setUp);
+
+			it('asks the user what to do', async () => {
+				await saveStoryHtml(story, 'story html');
+				expect(showMessageBoxMock).toHaveBeenCalled();
+			});
+
+			it('relaunches if the user chooses that option', async () => {
+				showMessageBoxMock.mockResolvedValue({response: 1});
+				expect(await saveStoryHtml(story, 'story html')).toEqual({
+					status: 'cancelled'
+				});
+				expect(relaunchMock).toHaveBeenCalled();
+				expect(quitMock).toHaveBeenCalled();
+				expect(moveMock).not.toHaveBeenCalled();
+			});
+
+			it('overwrites the destination if the user chooses that option', async () => {
+				showMessageBoxMock.mockResolvedValue({response: 0});
+				expect(await saveStoryHtml(story, 'story html')).toEqual(
+					expect.objectContaining({status: 'saved'})
+				);
+				expect(relaunchMock).not.toHaveBeenCalled();
+				expect(quitMock).not.toHaveBeenCalled();
+				expect(moveMock).toHaveBeenCalled();
+			});
 		});
 	});
 });

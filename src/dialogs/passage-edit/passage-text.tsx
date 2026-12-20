@@ -2,6 +2,7 @@ import * as React from 'react';
 import {useTranslation} from 'react-i18next';
 import {DialogEditor} from '../../components/container/dialog-card';
 import {CodeArea} from '../../components/control/code-area';
+import {registerPendingTextFlush} from '../../store/pending-text';
 import {usePrefsContext} from '../../store/prefs';
 import {Passage, Story} from '../../store/stories';
 import {StoryFormat} from '../../store/story-formats';
@@ -58,6 +59,14 @@ export const PassageText: React.FC<PassageTextProps> = props => {
 			commitPendingChange();
 		}
 	}, [commitPendingChange]);
+
+	// Allow changes to be committed early if the story's file has been changed
+	// outside of Twine, so that what's been typed is merged instead of replacing it.
+
+	React.useEffect(
+		() => registerPendingTextFlush(flushPendingChange),
+		[flushPendingChange]
+	);
 
 	// Effects to handle debouncing updates upward. The idea here is that the
 	// component maintains a local state so that the CodeMirror instance always is

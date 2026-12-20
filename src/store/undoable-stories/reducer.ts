@@ -40,6 +40,9 @@ export const reducer: React.Reducer<
 			};
 		}
 
+		case 'clear':
+			return {changes: [], currentChange: -1};
+
 		case 'updateCurrent':
 			return {
 				...state,
