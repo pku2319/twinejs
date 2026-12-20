@@ -3,6 +3,28 @@
 by Chris Klimas, Lorenzo Ancora, Leon Arnott, Daithi O Crualaoich, Ingrid Cheung,
 Thomas Michael Edwards, Micah Fitch, Juhana Leinonen, Michael Savich, and Ross Smith
 
+### ABOUT THIS FORK
+
+This is an unofficial fork of [klembot/twinejs](https://github.com/klembot/twinejs),
+based on Twine 2.12.1. It adds one feature to the desktop app: **if a story file is
+changed by another program while Twine is running, Twine merges the change into the
+open story.** The story map and any open passage editors update without a restart.
+This is useful if you edit a story in Twine and with a text editor, script or AI
+agent at the same time.
+
+- Changes are merged passage by passage. If you edit one passage in Twine while
+  another is changed in the file, both changes are kept.
+- If the same thing was changed in both places, Twine asks which version to use.
+  Both versions are saved to your Backups folder first.
+- If a file changes just before you quit, Twine leaves the file alone and saves its
+  own version to your Backups folder.
+- Renaming a passage in the file doesn't update links to it in other passages.
+- If you delete a story file outside of Twine, the story stays in Twine, and the
+  file is created again the next time the story is saved.
+
+The browser version works as it did before. This fork's work is on the
+`watch-story-files` branch. There are no prebuilt downloads; see [Building](#building).
+
 ### SYNOPSIS
 
 This is a port of Twine to a browser and Electron app. See
